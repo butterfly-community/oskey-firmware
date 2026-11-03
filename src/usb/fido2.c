@@ -239,6 +239,11 @@ void oskey_fido2_set_request(uint8_t command, const char *rp_id, const uint8_t *
 	};
 }
 
+void fido2_up_reset(void)
+{
+	memset(&current_request, 0, sizeof(current_request));
+}
+
 int fido2_up_wait(void)
 {
 	FidoOperation operation;

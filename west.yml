@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0
-# Validated main revisions. Keep Rust here so west update cannot downgrade it
-# to the older version in Zephyr's optional manifest.
+# Zephyr 4.5.0 with a separately pinned upstream Rust module. Keep Rust explicit
+# so west update retains the newer build APIs used by this application.
 manifest:
   projects:
     - name: zephyr
       url: https://github.com/zephyrproject-rtos/zephyr
-      revision: 0388ef0c424d70302c279d38f0aa1a69e92e157d
+      revision: 41d10b59730406bbab4ca9f1fbbe9e96aafb4966
       import:
         name-blocklist: [zephyr-lang-rust]
     - name: zephyr-lang-rust
       url: https://github.com/zephyrproject-rtos/zephyr-lang-rust
-      revision: 6889ba3bdc0d9debfbb5aea07c1a869935eea65b
+      revision: 6823b690ed2daf636323cbb8a10447d142752e1f
       path: modules/lang/rust
   self:
     path: oskey

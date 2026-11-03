@@ -2,10 +2,11 @@
 
 # Patch status
 
-Last audited on 2026-09-22 against the main revisions pinned in [`west.yml`](../west.yml):
+Last audited on 2026-11-03 against Zephyr 4.5.0 and the Rust revision pinned in
+[`west.yml`](../west.yml):
 
-- Zephyr `0388ef0c424d70302c279d38f0aa1a69e92e157d`
-- Zephyr Rust module `6889ba3bdc0d9debfbb5aea07c1a869935eea65b`
+- Zephyr `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` (`v4.5.0`)
+- Zephyr Rust module `6823b690ed2daf636323cbb8a10447d142752e1f`
 
 Toolchains: Zephyr SDK 1.0.1, Rust 1.97.1, and esp-rs 1.95.0.0. The Dockerfile uses
 Zephyr CI image v0.29.4 and installs those Rust versions explicitly.
@@ -18,11 +19,11 @@ build configuration.
 | `tf-psa-threading.patch` | Enables the TF-PSA global mutex and supplies its Zephyr mutex backend. Concurrent wallet, FIDO, and networking callers otherwise share an unprotected PSA key-slot state. |
 | `esp32-virtual-efuse.patch` | Includes the HAL declaration used by Zephyr's virtual-eFuse flash-encryption path. Without it, the documented MCUboot virtual-eFuse configuration fails with an implicit-function-declaration error. |
 | `fido/oskey.patch` | Connects Zephyr's FIDO core to OSKey wallet-backed credential creation, validation, signing, authorization context, and reset policy. Zephyr's custom UP, storage, and attestation backends do not provide an equivalent credential-crypto hook. |
-| `fido/usb-busy.patch` | Keeps a CBOR channel active until core processing completes, rejects concurrent channels, and scopes CANCEL to the active channel. Upstream only tracks packet reassembly and cancels an in-flight request when another request arrives. |
+| `fido/usb-busy.patch` | Adds per-CID ownership to upstream's active-transport tracking. Keeps a CBOR channel active until core processing completes, rejects concurrent channels, and scopes CANCEL to the active channel. Releases the channel when the receive callback rejects enqueueing. |
 | `fido/keepalive.patch` | Runs native_sim USB/IP keepalive work on the HID receive queue so simulated USB access stays on its required execution context. |
 | `usb-dwc2-zlp-cache.patch` | Avoids forwarding a zero-length IN transfer to the cache-maintenance backend. The ESP cache driver still lacks a zero-length guard. |
 | `xpt2046-drag.patch` | Samples held contacts every 10 ms and masks conversion interrupts during SPI reads, providing continuous drag coordinates and release events. |
-| `rust.patch` | Adds esp-rs Xtensa targets and `build-std`, makes generated configuration usable on 32-bit targets, and routes large Rust allocations to ESP PSRAM. Guards generated GPIO key accessors with `CONFIG_GPIO` so GPIO-disabled builds remain valid. Upstream's Rust module does not yet provide these fixes. |
+| `rust.patch` | Adds esp-rs Xtensa targets and `build-std`, makes generated configuration usable on 32-bit targets, and routes large Rust allocations to ESP PSRAM while retaining upstream aligned allocation. Allocation and deallocation select the heap using the original layout size. Guards generated GPIO key accessors with `CONFIG_GPIO` so GPIO-disabled builds remain valid. |
 
 Removed patches:
 
@@ -36,9 +37,10 @@ Removed patches:
 
 ## Reproduce the workspace
 
-OSKey's manifest imports all dependencies from the pinned Zephyr revision and overrides the
-Rust module with its separately validated revision. Do not update individual HAL or crypto
-modules to unrelated branch heads.
+OSKey's manifest imports all dependencies from the pinned stable Zephyr revision and overrides
+the Rust module with its separately validated upstream revision. This preserves the newer
+Rust build APIs, panic crate, aligned allocator, and mutex soundness fixes. Do not update
+individual HAL or crypto modules to unrelated branch heads.
 
 With west and its Python environment installed, create a workspace:
 
@@ -76,12 +78,13 @@ The script verifies both pinned revisions before modifying files and skips patch
 the requested state. Once the workspace matches the pinned revisions, repeating `west update`
 does not require removing the patches.
 
-The Rust patch was rebased around upstream's Hexagon and blocking-pool additions. The
-application now explicitly links upstream's separate `zephyr-panic` crate.
+The Rust patch retains upstream's aligned allocator and mutex fixes alongside OSKey's Xtensa
+and PSRAM support. The application links the separate `zephyr-panic` crate, implements the
+FIDO user-presence reset callback, and selects LVGL colors through `LV_COLOR_FORMAT_DEFAULT`.
 
 ## Validation
 
-- All 71 active west projects match their manifest revisions.
+- All 72 active west projects match their manifest revisions.
 - Patch application, repeated application, removal, and reapplication succeed.
 - ESP32-S3 and native_sim builds cover NXP enabled and disabled; additional builds cover
   FIDO/USB, MCUboot virtual eFuses, and the display/audio/camera/IMU configuration.

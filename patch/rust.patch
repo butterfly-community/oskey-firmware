@@ -100,7 +100,7 @@ index 2d3eddc..fbc0d76 100644
  	bool "Worker pool for offloading blocking calls"
  	help
 diff --git a/dt-rust.yaml b/dt-rust.yaml
-index fb96ccf..a5cd630 100644
+index 600105f..6777519 100644
 --- a/dt-rust.yaml
 +++ b/dt-rust.yaml
 @@ -33,6 +33,7 @@
@@ -112,7 +112,7 @@ index fb96ccf..a5cd630 100644
      - !Compatible
        names: [gpio-keys]
 diff --git a/zephyr-build/src/lib.rs b/zephyr-build/src/lib.rs
-index 6fd4f77..7edbc60 100644
+index b36eaa2..783b3f4 100644
 --- a/zephyr-build/src/lib.rs
 +++ b/zephyr-build/src/lib.rs
 @@ -78,7 +78,7 @@ pub fn build_kconfig_mod() {
@@ -125,10 +125,10 @@ index 6fd4f77..7edbc60 100644
              writeln!(&mut f, "#[allow(dead_code)]").unwrap();
              writeln!(&mut f, "pub const {}: isize = {};", &caps[1], &caps[2]).unwrap();
 diff --git a/zephyr/src/alloc_impl.rs b/zephyr/src/alloc_impl.rs
-index 359dde6..39544df 100644
+index 3c2046d..536c527 100644
 --- a/zephyr/src/alloc_impl.rs
 +++ b/zephyr/src/alloc_impl.rs
-@@ -57,9 +57,18 @@ use alloc::alloc::handle_alloc_error;
+@@ -55,9 +55,18 @@ use core::alloc::{GlobalAlloc, Layout};
  #[allow(non_camel_case_types)]
  type c_size_t = usize;
  
@@ -138,7 +138,7 @@ index 359dde6..39544df 100644
 +const SMH_REG_ATTR_EXTERNAL: i32 = 2;
 +
  extern "C" {
-     fn malloc(size: c_size_t) -> *mut u8;
+     fn aligned_alloc(alignment: c_size_t, size: c_size_t) -> *mut u8;
      fn free(ptr: *mut u8);
 +    #[cfg(CONFIG_RUST_ALLOC_ESP_SPIRAM)]
 +    fn shared_multi_heap_aligned_alloc(attr: i32, align: c_size_t, size: c_size_t) -> *mut u8;
@@ -147,19 +147,16 @@ index 359dde6..39544df 100644
  }
  
  /// An allocator that uses Zephyr's allocation primitives.
-@@ -73,6 +82,11 @@ unsafe impl GlobalAlloc for ZephyrAllocator {
-         let size = layout.size();
+@@ -71,10 +80,21 @@ unsafe impl GlobalAlloc for ZephyrAllocator {
          let align = layout.align();
+         let size = layout.pad_to_align().size();
  
 +        #[cfg(CONFIG_RUST_ALLOC_ESP_SPIRAM)]
-+        if size > ESP_SPIRAM_THRESHOLD {
++        if layout.size() > ESP_SPIRAM_THRESHOLD {
 +            return shared_multi_heap_aligned_alloc(SMH_REG_ATTR_EXTERNAL, align, size);
 +        }
 +
-         // The C allocation library assumes an alignment of 8.  For now, just panic if this cannot
-         // be satistifed.
-         if align > 8 {
-@@ -83,6 +97,12 @@ unsafe impl GlobalAlloc for ZephyrAllocator {
+         aligned_alloc(align, size)
      }
  
      unsafe fn dealloc(&self, ptr: *mut u8, _layout: Layout) {
