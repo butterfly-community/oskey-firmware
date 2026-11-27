@@ -24,6 +24,9 @@ config OSKEY_NXP_CREDENTIALS_HEADER
 config MAIN_STACK_SIZE
 	default 20480
 
+config TF_PSA_CRYPTO_USER_CONFIG_FILE
+	default "oskey_psa_config.h" if TF_PSA_CRYPTO_BUILTIN && MULTITHREADING
+
 config OSKEY_MESSAGE_BUS
 	bool
 	select ZBUS

@@ -11,7 +11,6 @@ import yaml
 
 PATCHES = {
     "zephyr": (
-        "tf-psa-threading.patch",
         "esp32-virtual-efuse.patch",
         "fido/oskey.patch",
         "fido/usb-busy.patch",

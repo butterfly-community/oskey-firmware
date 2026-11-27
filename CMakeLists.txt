@@ -16,6 +16,11 @@ if(CONFIG_OSKEY_FIDO2 AND CONFIG_NATIVE_LIBC)
   zephyr_compile_definitions(_POSIX_C_SOURCE=200809L)
 endif()
 
+if(CONFIG_TF_PSA_CRYPTO_BUILTIN AND CONFIG_MULTITHREADING)
+  zephyr_include_directories(src/security/psa)
+  target_sources(app PRIVATE src/security/psa/threading.c)
+endif()
+
 include(cmake/lvgl.cmake)
 include(cmake/audio.cmake)
 

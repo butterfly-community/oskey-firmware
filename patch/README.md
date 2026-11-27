@@ -16,17 +16,19 @@ build configuration.
 
 | Patch | Why it is still required |
 | --- | --- |
-| `tf-psa-threading.patch` | Enables the TF-PSA global mutex and supplies its Zephyr mutex backend. Concurrent wallet, FIDO, and networking callers otherwise share an unprotected PSA key-slot state. |
 | `esp32-virtual-efuse.patch` | Includes the HAL declaration used by Zephyr's virtual-eFuse flash-encryption path. Without it, the documented MCUboot virtual-eFuse configuration fails with an implicit-function-declaration error. |
 | `fido/oskey.patch` | Connects Zephyr's FIDO core to OSKey wallet-backed credential creation, validation, signing, authorization context, and reset policy. Zephyr's custom UP, storage, and attestation backends do not provide an equivalent credential-crypto hook. |
 | `fido/usb-busy.patch` | Adds per-CID ownership to upstream's active-transport tracking. Keeps a CBOR channel active until core processing completes, rejects concurrent channels, and scopes CANCEL to the active channel. Releases the channel when the receive callback rejects enqueueing. |
-| `fido/keepalive.patch` | Runs native_sim USB/IP keepalive work on the HID receive queue so simulated USB access stays on its required execution context. |
+| `fido/keepalive.patch` | Runs keepalive work on the HID receive queue when native_sim and USB/IP are enabled. Other builds use the standard system work queue. |
 | `usb-dwc2-zlp-cache.patch` | Avoids forwarding a zero-length IN transfer to the cache-maintenance backend. The ESP cache driver still lacks a zero-length guard. |
 | `xpt2046-drag.patch` | Samples held contacts every 10 ms and masks conversion interrupts during SPI reads, providing continuous drag coordinates and release events. |
 | `rust.patch` | Adds esp-rs Xtensa targets and `build-std`, makes generated configuration usable on 32-bit targets, and routes large Rust allocations to ESP PSRAM while retaining upstream aligned allocation. Allocation and deallocation select the heap using the original layout size. Guards generated GPIO key accessors with `CONFIG_GPIO` so GPIO-disabled builds remain valid. |
 
 Removed patches:
 
+- `tf-psa-threading.patch`: OSKey now selects a TF-PSA user configuration and provides the
+  Zephyr synchronization backend in `src/security/psa/`. Custom TF-PSA user configuration
+  headers can include `oskey_psa_config.h` to use this backend.
 - `fido/change-pin.patch`: upstream commit `13c6f3432012f48dbe90bf8be64954e6f226709e`
   implements CTAP `changePIN` and adds a decrypted PIN-hash length check to the previous
   implementation; use the upstream implementation.
